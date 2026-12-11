@@ -338,13 +338,13 @@
     };
 
     const cards = [
-      { title:"あなたの重視度コンパス",
+      { title:"あなたの重視度コンパス（独身のあなた）",
         html:`<p class="lead">${answers.filter(ans=>{const q=qById[ans.q_id];return q&&q.scored;}).length}回の選択から、年収以外の5つの条件の重みを推定しました。外側ほど重視しています（年収の重みは、次の「お金に換算すると」で示します）。</p><div class="radar-wrap">${radarSVG}</div>` },
       { title:"お金に換算すると（独身のあなた）",
         html:`<p class="lead">独身の人生設定でのあなたの選択を、年収（30歳頃・額面）に換算しました。</p><div class="money">${moneyRows}</div>${incNote}` },
       { title:"決定的だった瞬間",
         html:`<div class="moment"><div class="m-tag">いちばん悩んだ選択</div><div class="m-body">${qDesc(qById[dHi])}</div></div><div class="moment fast"><div class="m-tag">迷わず選んだ選択</div><div class="m-body">${qDesc(qById[dLo])}</div></div>` },
-      { title:"譲れない線、出せる線",
+      { title:"譲れない線、出せる線（独身のあなた）",
         html:`<div class="cols"><div class="box keep"><h4>譲りにくい条件</h4><ul>${ex.verbal.keep.map(s=>`<li>${s}</li>`).join("")}</ul></div><div class="box trade"><h4>交換に出しやすい条件</h4><ul>${ex.verbal.tradeable.map(s=>`<li>${s}</li>`).join("")}</ul></div></div><p class="money-sub" style="margin-top:14px">${mdBold(ex.verbal.text)}</p>` },
       { title:"いま行ったことの種明かし",
         html:`<div class="reveal-box">いま行ったのは<strong>離散選択実験（DCE）</strong>です。複数条件を同時に動かす二択を繰り返すことで、口で言う重視度ではなく<strong>実際の選択から</strong>重みを逆算しています。</div>` },
@@ -359,7 +359,10 @@
           // v1.6：20問からの推定では、価値観が変わらなくても大きな差が出やすい（シミュレーションで、
           //   変化のない人の5〜8割に「変わった」と表示されていた）。そこで重要度による分岐は削除し、
           //   金額の差が150万円以上のときだけ、断定せずに「高く／低く出た」と伝える。
-          if (mrsMovers.length && Math.abs(est2.delta_wtp_manyen[mrsMovers[0]])>=150){
+          if (!mrsMovers.length){
+            // 年収の重みが小さく、どちらかの人生で金額換算できない人は、比較そのものをしていない
+            moverText = `年収をあまり重視しなかったため、2つの人生の比較（金額換算）は省略しました。`;
+          } else if (Math.abs(est2.delta_wtp_manyen[mrsMovers[0]])>=150){
             const top = mrsMovers[0], d = est2.delta_wtp_manyen[top];
             const r = Math.round(Math.abs(d)/50)*50;
             moverText = `あなたの答えでは、子育て中の人生で<strong>${lab[top]}</strong>の価値が 年${r}万円ほど${d>=0?"高く":"低く"}出ました（月約${Math.round(r/12)}万円）。`
@@ -386,6 +389,7 @@
       // v1.6：2区間以上離れたときだけ差ありとし（bisect.js compare）、言い方も「あなたの答えでは」に弱める
       const cmpText = cmp > 0 ? "あなたの答えでは、子育て中のあなたのほうが、転勤を引き受けるのに<strong>より大きな上乗せ</strong>を必要としました。"
         : cmp < 0 ? "あなたの答えでは、独身のあなたのほうが、転勤を引き受けるのに<strong>より大きな上乗せ</strong>を必要としました。"
+        : BI.index(ivA) === BI.index(ivB) ? "2つの人生で、必要な上乗せ額は<strong>同じ範囲</strong>でした。"
         : "2つの人生で、必要な上乗せ額に<strong>はっきりした差は出ませんでした</strong>（3問ずつの答えでは、隣り合う範囲の違いは答えの揺れでも生じるため、差とはみなしていません）。";
       const row = (who, d) => `<div class="bisect-row"><span class="who">${who}</span><span class="amt">${d.short}<small>${d.monthly}</small></span></div>`;
       cards.push({ title:"転勤の「値段」",

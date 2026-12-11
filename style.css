@@ -116,8 +116,8 @@ button { font-family: inherit; cursor: pointer; }
 .job-card .k { color: var(--muted); }
 .job-card .v { font-weight: 600; text-align: right; }
 /* v1.6：2つの求人で同じ条件の行は薄く表示 */
-.job-card li.same { opacity: .5; }
-.job-card li.same .v { font-weight: 400; }
+/*   opacity で薄くすると文字のコントラストが 4.5:1 を下回るため、値を通常の太さ・--muted（4.6:1）にする */
+.job-card li.same .v { font-weight: 400; color: var(--muted); }
 .job-card .choose { margin-top: auto; text-align: center; background: var(--accent); color: #fff; font-weight: 700;
   padding: 9px; border-radius: 8px; font-size: 14px; }
 
@@ -149,8 +149,6 @@ footer.app-foot { text-align: center; color: var(--muted); font-size: 12px; marg
 
 /* framing 注記 */
 .framing{background:#eef3fb;border-radius:10px;padding:12px 14px;font-size:14px;color:#33415a;margin:0 0 14px;}
-
-/* 進行中トレードオフ・フラッシュ */
 
 /* 結果リビール */
 .result-note{text-align:center;font-size:15px;color:var(--muted);margin:6px 0 12px;}
