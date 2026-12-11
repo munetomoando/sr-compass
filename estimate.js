@@ -276,11 +276,13 @@
     const dir={};
     if(Number.isFinite(est.beta.growth)) dir.growth = est.beta.growth>=0?"裁量・成長を取りにいく傾向":"言われた業務中心でも他の条件を取る傾向";
     if(Number.isFinite(est.beta.stability)) dir.stability = est.beta.stability>=0?"雇用の安定を重視する傾向":"雇用が不安定でも他の条件を取る傾向";
-    const ranked=est.importance_rank;
+    // v1.6：年収は設問内の差の幅（300〜900万円）が大きく、重視度がほぼ必ず1位になるため、
+    //   言語化は年収以外の5条件の中での順位で行う（年収の重みは「お金に換算すると」で示す）。
+    const ranked=est.importance_rank.filter(a=>a!=="income");
     const phrase=a=> (a==="growth"&&dir.growth)?`${lab(a)}（${dir.growth}）`:(a==="stability"&&dir.stability)?`${lab(a)}（${dir.stability}）`:lab(a);
     const keep=ranked.slice(0,2).map(phrase);
     const tradeable=ranked.slice(-2).map(phrase);
-    const text=`あなたの選択からは、**${phrase(ranked[0])}**と**${phrase(ranked[1])}**を特に重視する傾向が読み取れました。一方で**${lab(ranked[ranked.length-1])}**は相対的に優先度が低く、他条件と引き換えに手放す選択が目立ちました。`;
+    const text=`年収以外の条件では、あなたの選択から**${phrase(ranked[0])}**と**${phrase(ranked[1])}**を特に重視する傾向が読み取れました。一方で**${lab(ranked[ranked.length-1])}**は相対的に優先度が低く、他の条件と引き換えに手放す選択が目立ちました。`;
 
     return { decisive, quality:{ dominant_passed, min_response_ms, logit_count_divergence }, counts, verbal:{ text, keep, tradeable, direction:dir, label } };
   }

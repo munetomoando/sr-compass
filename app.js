@@ -24,7 +24,7 @@
 
   const SCN = {
     A: { key:"single_no_plan",   title:"独身・当面は結婚の予定なし", desc:"30歳のあなた。独身で、当面は結婚の予定がありません。自分の暮らしを基準に、これから就く仕事を選んでください。正解はありません。率直に。" },
-    B: { key:"married_one_child", title:"既婚・子ども1人（育児中）", desc:"30歳のあなた。結婚していて、小さな子どもが1人います。家庭との両立も考えながら、これから就く仕事を選んでください。正解はありません。率直に。" }
+    B: { key:"married_one_child", title:"既婚・子ども1人（育児中）", desc:"30歳のあなた。結婚していて、小さな子どもが1人います。配偶者も正社員として働いています（共働き）。家庭との両立も考えながら、これから就く仕事を選んでください。正解はありません。率直に。" }
   };
 
   // ===== ユーティリティ =====
@@ -122,8 +122,6 @@
     $("#q-badge").innerHTML = '<span class="badge">追加 ' + (doneCount + 1) + " / " + (BI.STEPS * 2) + "</span>"
       + '<p class="muted extra-note">' + SCN[scn].title + "のあなたで。年収と転勤以外の条件は同じです。</p>";
     $("#q-title").textContent = "どちらの求人で働きたいですか？";
-    const flash = document.getElementById("tradeoff-flash");   // 本番20問の「引き換え」表示を消す
-    if (flash) { flash.classList.remove("show"); flash.textContent = ""; }
     // ほかの条件は固定（両求人で同じ）
     const common = { hours: "少", remote: "不可", growth: "大", stability: "安定" };
     const jobs = {
@@ -137,8 +135,8 @@
       const rows = order.map(function (attrId) {
         const def = META.attributes[attrId];
         const v = attrId === "income" ? "年収" + job.income + "万" : def.levels[job[attrId]];
-        const diff = attrId === "income" || attrId === "location";
-        return '<li><span class="k">' + def.label + '</span><span class="v"' + (diff ? "" : ' style="font-weight:400;color:var(--muted)"') + ">" + v + "</span></li>";
+        const same = !(attrId === "income" || attrId === "location");
+        return '<li' + (same ? ' class="same"' : '') + '><span class="k">' + def.label + '</span><span class="v">' + v + "</span></li>";
       }).join("");
       return '<button class="job-card" data-choice="' + side + '"><h3>求人 ' + shownLabel + "</h3><ul>" + rows + "</ul>"
         + '<span class="choose">これで働く</span></button>';
@@ -219,7 +217,9 @@
       const job = q[side];
       const rows = order.map(function (attrId) {
         const a = attrLine(attrId, job[attrId]);
-        return '<li><span class="k">' + a.label + '</span><span class="v">' + a.value + "</span></li>";
+        // v1.6：2つの求人で同じ条件の行は薄く表示して、読む量を減らす
+        const same = q.A[attrId] === q.B[attrId];
+        return '<li' + (same ? ' class="same"' : '') + '><span class="k">' + a.label + '</span><span class="v">' + a.value + "</span></li>";
       }).join("");
       return '<button class="job-card" data-choice="' + side + '">' +
         '<h3>求人 ' + shownLabel + "</h3><ul>" + rows + "</ul>" +
@@ -244,8 +244,6 @@
     const q = SEQUENCE[cursor];
     const ms = Math.round(performance.now() - questionShownAt);
     answers.push({ q_id: q.id, choice: choice, response_ms: ms, scenario: q.scenario || null, shown_left: shownLeft });
-
-    if (q.type === "main") showTradeoffFlash(q, choice);
 
     // 選択を即座に視覚フィードバック：選んだカードを強調し、両カードを操作不可に
     const cards = $("#choices").querySelectorAll(".job-card");
@@ -278,24 +276,6 @@
     }, 160);
   }
 
-  function showTradeoffFlash(q, choice){
-    const order = META.attribute_order;
-    const chosen = q[choice], other = (choice==="A"?q.B:q.A);
-    let gained=null, gave=null;
-    for(const a of order){
-      if(chosen[a]===other[a]) continue;
-      const def=META.attributes[a];
-      const better = a==="income" ? (+chosen[a]>=+other[a]) : (chosen[a]===(def.good||def.good_nominal));
-      if(better && !gained) gained={attr:a};
-      if(!better && !gave) gave={attr:a};
-    }
-    const el = document.getElementById("tradeoff-flash");
-    if(!el || (!gained && !gave)) return;
-    const name=a=>({income:"年収",location:"転勤の少なさ",hours:"残業の少なさ",remote:"在宅勤務",growth:"裁量・成長",stability:"雇用の安定"})[a];
-    el.textContent = (gained?`いま、あなたは〔${name(gained.attr)}〕を`:"いま、あなたは")+(gave?`〔${name(gave.attr)}〕と引き換えに選びました`:"選びました");
-    el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
-  }
-
   // ===== 推定・結果 =====
   function computeAndShowResult() {
     $("#progress-bar-fill").style.width = "100%";
@@ -324,8 +304,13 @@
     const order = META.attribute_order;
     const label = ex.verbal.label;
     const radarLabels = { income:"年収", location:"勤務地", hours:"労働時間", remote:"在宅勤務", growth:"裁量・成長", stability:"安定性" };
-    const itemsA = order.map(a=>({ label: radarLabels[a], value: est2.importance_A[a] }));
-    const itemsB = order.map(a=>({ label: radarLabels[a], value: est2.importance_B[a] }));
+    // v1.6：年収は設問内の差の幅が大きく、ほぼ必ず外周に張り付くので、レーダーは年収以外の5条件で描く。
+    //   重視度は5条件の中の最大を1として正規化し直す（年収の重みは「お金に換算すると」で示す）。
+    const nonIncome = order.filter(a=>a!=="income");
+    const renorm = imp => { const mx=Math.max(...nonIncome.map(a=>imp[a]),1e-9); const o={}; nonIncome.forEach(a=>o[a]=imp[a]/mx); return o; };
+    const impA = renorm(est2.importance_A), impB = renorm(est2.importance_B);
+    const itemsA = nonIncome.map(a=>({ label: radarLabels[a], value: impA[a] }));
+    const itemsB = nonIncome.map(a=>({ label: radarLabels[a], value: impB[a] }));
     const radarSVG = window.ValueCompassRadar.buildRadarSVG(itemsA);
     const overlaySVG = window.ValueCompassRadar.buildRadarOverlaySVG(itemsA, itemsB);
 
@@ -336,7 +321,7 @@
     }).join("");
     const incNote = (Object.values(est2.mrs_A_manyen).every(v=>v===null))
       ? `<p class="money-sub">年収をあまり重視しなかったため、金額換算は省略しました。</p>`
-      : `<p class="money-sub">＝その条件のために、これだけの年収を諦めてもよいと考えた、という目安です。20問の選択からの推定なので、±100万円程度の幅があります。細かい金額より、どの条件が大きいかに注目してください。</p>`;
+      : `<p class="money-sub">＝その条件のために、これだけの年収を諦めてもよいと考えた、という目安です。マイナスの値は、その条件をむしろ避けた（反対側の働き方を好んだ）ことを表します。20問の選択からの推定なので、±100万円程度の幅があります。細かい金額より、どの条件が大きいかに注目してください。</p>`;
 
     const dHi = ex.decisive.most_hesitated_qid, dLo = ex.decisive.fastest_qid;
     const qById = {}; DATA.questions.forEach(q=>qById[q.id]=q);
@@ -354,9 +339,9 @@
 
     const cards = [
       { title:"あなたの重視度コンパス",
-        html:`<p class="lead">${answers.filter(ans=>{const q=qById[ans.q_id];return q&&q.scored;}).length}回の選択から、各条件の重みを推定しました。外側ほど重視しています。</p><div class="radar-wrap">${radarSVG}</div>` },
-      { title:"お金に換算すると",
-        html:`<p class="lead">あなたの選択を年収（30歳頃・額面）に換算しました。</p><div class="money">${moneyRows}</div>${incNote}` },
+        html:`<p class="lead">${answers.filter(ans=>{const q=qById[ans.q_id];return q&&q.scored;}).length}回の選択から、年収以外の5つの条件の重みを推定しました。外側ほど重視しています（年収の重みは、次の「お金に換算すると」で示します）。</p><div class="radar-wrap">${radarSVG}</div>` },
+      { title:"お金に換算すると（独身のあなた）",
+        html:`<p class="lead">独身の人生設定でのあなたの選択を、年収（30歳頃・額面）に換算しました。</p><div class="money">${moneyRows}</div>${incNote}` },
       { title:"決定的だった瞬間",
         html:`<div class="moment"><div class="m-tag">いちばん悩んだ選択</div><div class="m-body">${qDesc(qById[dHi])}</div></div><div class="moment fast"><div class="m-tag">迷わず選んだ選択</div><div class="m-body">${qDesc(qById[dLo])}</div></div>` },
       { title:"譲れない線、出せる線",
@@ -370,31 +355,26 @@
           // 金額（MRS）ベースの変化。年収換算が両シナリオで出せる属性のみ。
           const mrsMovers = nonInc.filter(a=>est2.delta_wtp_manyen[a]!==null)
             .sort((x,z)=>Math.abs(est2.delta_wtp_manyen[z])-Math.abs(est2.delta_wtp_manyen[x]));
-          // 重要度ベースの変化（年収を重視せず金額が出せない時の代替）。
-          const impDelta = a => est2.importance_B[a]-est2.importance_A[a];
-          const impMovers = nonInc.slice().sort((x,z)=>Math.abs(impDelta(z))-Math.abs(impDelta(x)));
-          let moverText, core;
-          // 20問からの推定では、変化がなくても±100万円程度の差が出うる（シミュレーションで確認）。
-          // そのため100万円以上の差のときだけ「上がった／下がった」と言い切り、金額は丸めて示す。
-          if (mrsMovers.length && Math.abs(est2.delta_wtp_manyen[mrsMovers[0]])>=100){
+          let moverText;
+          // v1.6：20問からの推定では、価値観が変わらなくても大きな差が出やすい（シミュレーションで、
+          //   変化のない人の5〜8割に「変わった」と表示されていた）。そこで重要度による分岐は削除し、
+          //   金額の差が150万円以上のときだけ、断定せずに「高く／低く出た」と伝える。
+          if (mrsMovers.length && Math.abs(est2.delta_wtp_manyen[mrsMovers[0]])>=150){
             const top = mrsMovers[0], d = est2.delta_wtp_manyen[top];
             const r = Math.round(Math.abs(d)/50)*50;
-            moverText = `子育て中のあなたは、<strong>${lab[top]}</strong>の価値が 年${r}万円ほど ${d>=0?"上がりました":"下がりました"}（月約${Math.round(r/12)}万円）。`;
-            core = mrsMovers.slice().sort((x,z)=>Math.abs(est2.delta_wtp_manyen[x])-Math.abs(est2.delta_wtp_manyen[z])).slice(0,2);
-          } else if (Math.abs(impDelta(impMovers[0]))>=0.3){
-            const top = impMovers[0], up = impDelta(top)>=0;
-            moverText = `子育て中のあなたは、<strong>${lab[top]}</strong>の重みが ${up?"大きく上がりました":"下がりました"}。`
-              + `（このシナリオでは年収をあまり重視しなかったため、金額換算は省略します）`;
-            core = impMovers.slice().sort((x,z)=>Math.abs(impDelta(x))-Math.abs(impDelta(z))).slice(0,2);
+            moverText = `あなたの答えでは、子育て中の人生で<strong>${lab[top]}</strong>の価値が 年${r}万円ほど${d>=0?"高く":"低く"}出ました（月約${Math.round(r/12)}万円）。`
+              + `ただし20問からの推定は誤差が大きく、価値観が変わらなくてもこのくらいの差が出ることがあります。確かな変化というより、振り返りのきっかけとしてご覧ください。`;
           } else {
             moverText = `2つの人生で、価値の重みづけにはっきりした差は出ませんでした。ただし20問の選択では小さな変化までは測りきれないので、「変わらない」と決まったわけではありません。`;
-            core = impMovers.slice(0,2);
           }
+          // v1.6：核は「2つの人生の両方で重視度が高い条件」。2つの重視度のうち小さいほうが大きい順に選ぶ。
+          const bothImp = a => Math.min(impA[a], impB[a]);
+          const core = nonInc.slice().sort((x,z)=>bothImp(z)-bothImp(x)).slice(0,2);
           const coreText = core.length ? core.map(a=>lab[a]).join("・") : "—";
-          return `<p class="lead">独身のあなた（青）と、子育て中のあなた（赤）の重視度を重ねました。</p>`
+          return `<p class="lead">独身のあなた（青）と、子育て中のあなた（赤）の重視度（年収以外の5条件）を重ねました。</p>`
             + `<div class="radar-wrap">${overlaySVG}</div>`
             + `<p class="money-sub">${moverText}</p>`
-            + `<div class="box keep" style="margin-top:12px"><h4>どんな人生でも譲れない核</h4><p>${coreText}</p></div>`;
+            + `<div class="box keep" style="margin-top:12px"><h4>どんな人生でも譲れない核</h4><p>${coreText}</p><p class="money-sub">2つの人生の両方で、重視度が高かった条件です。</p></div>`;
         })() }
     ];
 
@@ -403,9 +383,10 @@
       const ivA = BI.interval(extra.hist.A), ivB = BI.interval(extra.hist.B);
       const dA = BI.describe(ivA), dB = BI.describe(ivB);
       const cmp = BI.compare(ivA, ivB);
-      const cmpText = cmp > 0 ? "子育て中のあなたのほうが、転勤を引き受けるのに<strong>より大きな上乗せ</strong>を必要としました。"
-        : cmp < 0 ? "独身のあなたのほうが、転勤を引き受けるのに<strong>より大きな上乗せ</strong>を必要としました。"
-        : "2つの人生で、必要な上乗せ額に<strong>はっきりした差は出ませんでした</strong>。";
+      // v1.6：2区間以上離れたときだけ差ありとし（bisect.js compare）、言い方も「あなたの答えでは」に弱める
+      const cmpText = cmp > 0 ? "あなたの答えでは、子育て中のあなたのほうが、転勤を引き受けるのに<strong>より大きな上乗せ</strong>を必要としました。"
+        : cmp < 0 ? "あなたの答えでは、独身のあなたのほうが、転勤を引き受けるのに<strong>より大きな上乗せ</strong>を必要としました。"
+        : "2つの人生で、必要な上乗せ額に<strong>はっきりした差は出ませんでした</strong>（3問ずつの答えでは、隣り合う範囲の違いは答えの揺れでも生じるため、差とはみなしていません）。";
       const row = (who, d) => `<div class="bisect-row"><span class="who">${who}</span><span class="amt">${d.short}<small>${d.monthly}</small></span></div>`;
       cards.push({ title:"転勤の「値段」",
         html:`<p class="lead">年収600万円の「転勤なし」の仕事と比べて、「転勤あり」の仕事を引き受けるのに必要な上乗せ額です。</p>`

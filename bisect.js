@@ -44,14 +44,19 @@
       sentence: `年${iv.lo}〜${iv.hi}万円（月約${m(iv.lo)}〜${m(iv.hi)}万円）の上乗せがあれば、転勤ありを引き受ける` };
   }
 
-  // 2つの範囲の比較：B（子育て）が A（独身）より上なら 1、下なら -1、重なる・同じなら 0
+  // 区間の番号（0〜7）。境界は 25/50/75/100/150/200/300 万円。
+  const EDGES = [25, 50, 75, 100, 150, 200, 300];
+  function index(iv){ return iv.lo === null ? 0 : EDGES.indexOf(iv.lo) + 1; }
+
+  // 2つの範囲の比較：B（子育て）が A（独身）より上なら 1、下なら -1、はっきりした差がなければ 0
+  //   v1.6：3問ずつの答えでは、価値観が変わらなくても隣の区間に入ることが多い（シミュレーションで
+  //   変化のない人の8割強に差が出た）。そこで2区間以上離れたときだけ差ありとする。
   function compare(a, b){
-    const top = function(iv){ return iv.hi === null ? Infinity : iv.hi; };
-    const bot = function(iv){ return iv.lo === null ? -Infinity : iv.lo; };
-    if (bot(b) >= top(a)) return 1;
-    if (bot(a) >= top(b)) return -1;
+    const d = index(b) - index(a);
+    if (d >= 2) return 1;
+    if (d <= -2) return -1;
     return 0;
   }
 
-  return { BASE, STEPS, TREE, nextAmount, interval, describe, compare };
+  return { BASE, STEPS, TREE, EDGES, nextAmount, interval, describe, index, compare };
 });

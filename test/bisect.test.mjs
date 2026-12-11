@@ -38,7 +38,12 @@ test("8通りの答え方が8つの区間に対応する", () => {
   assert.deepEqual(B.interval([true, false, false]), { lo: 75, hi: 100 });
 });
 
-test("比較：子育ての範囲が独身より上なら1、同じなら0", () => {
+test("比較：2区間以上離れたら差あり、隣り合う・同じなら0", () => {
+  assert.equal(B.compare({ lo: 50, hi: 75 }, { lo: 75, hi: 100 }), 0);
+  assert.equal(B.compare({ lo: 75, hi: 100 }, { lo: 50, hi: 75 }), 0);
+  assert.equal(B.compare({ lo: 50, hi: 75 }, { lo: 100, hi: 150 }), 1);
+  assert.equal(B.compare({ lo: 200, hi: 300 }, { lo: 300, hi: null }), 0);
+  assert.equal(B.compare({ lo: null, hi: 25 }, { lo: 25, hi: 50 }), 0);
   assert.equal(B.compare({ lo: 50, hi: 75 }, { lo: 150, hi: 200 }), 1);
   assert.equal(B.compare({ lo: 150, hi: 200 }, { lo: null, hi: 25 }), -1);
   assert.equal(B.compare({ lo: 75, hi: 100 }, { lo: 75, hi: 100 }), 0);

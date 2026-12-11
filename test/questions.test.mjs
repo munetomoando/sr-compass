@@ -89,3 +89,8 @@ test("支配選択qdはAが全属性で良い・採点対象外", () => {
   for (const a of ["location", "hours", "remote", "growth", "stability"]) assert.equal(q.A[a], GOOD[a]);
   assert.equal(q.scored, false);
 });
+
+test("2つの人生のブロックで年収の平均水準がそろっている（人生の違いと年収水準を交絡させない）", () => {
+  const mean = qs => { const v = qs.flatMap(q => [+q.A.income, +q.B.income]); return v.reduce((a, b) => a + b) / v.length; };
+  assert.equal(mean(mainsB), mean(mainsA));
+});

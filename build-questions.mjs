@@ -18,7 +18,7 @@ function rng(seed){
 
 const INCOME = ["300","450","600","750","900"];
 const META = {
-  app_version: "1.5-sr",
+  app_version: "1.6-sr",
   framing: {
     income_anchor: "age30_gross",
     scenarios: ["single_no_plan", "married_one_child"],
@@ -119,17 +119,41 @@ function optimise(seed, size){
 }
 
 // 差分を保ったまま見た目を変える：左右入れ替え＋差のない属性の水準・年収の基準額を変更
-function reskin(q, r){
+//   base: 入れ替え後の求人Aの年収（incomeOptions で選んだもの）
+function reskin(q, r, base){
   const A={}, B={};
   for(const k of BIN_KEYS){
     if(q.A[k]!==q.B[k]){ A[k]=q.B[k]; B[k]=q.A[k]; }           // 左右入れ替え
     else { const v = r()<0.5 ? q.A[k] : (BIN[k].find(x=>x!==q.A[k])); A[k]=v; B[k]=v; }
   }
   const dInc = +q.B.income - +q.A.income;                      // 入れ替え後の A-B 差
-  const opts = INCOME.map(Number).filter(b => INCOME.includes(String(b-dInc)) && !(b===+q.B.income));
-  const base = opts.length ? opts[Math.floor(r()*opts.length)] : +q.B.income;
   A.income=String(base); B.income=String(base-dInc);
   return {A,B};
+}
+
+// 入れ替え後の求人Aの年収の候補（元の組と同じ年収にならないもの）
+function incomeOptions(q){
+  const dInc = +q.B.income - +q.A.income;
+  const opts = INCOME.map(Number).filter(b => INCOME.includes(String(b-dInc)) && b!==+q.B.income);
+  return opts.length ? opts : [+q.B.income];
+}
+
+// v1.6：子育てブロックの年収水準を独身ブロックにそろえる。
+//   各組の年収のずらし幅（base - 元の q.B.income）の合計が最も0に近い組み合わせを総当たりで探し、
+//   該当が複数あれば乱数で1つ選ぶ。子育てブロックだけ年収水準が低いと、
+//   年収の効用が逓減する人では人生の違いと年収水準が交絡するため。
+function balancedBases(set, r){
+  const opts = set.map(incomeOptions);
+  let best = [], bestAbs = Infinity;
+  (function walk(i, acc, sum){
+    if(i===set.length){
+      const a=Math.abs(sum);
+      if(a<bestAbs){ bestAbs=a; best=[acc.slice()]; } else if(a===bestAbs) best.push(acc.slice());
+      return;
+    }
+    for(const b of opts[i]){ acc.push(b); walk(i+1, acc, sum + (b - +set[i].B.income)); acc.pop(); }
+  })(0, [], 0);
+  return best[Math.floor(r()*best.length)];
 }
 
 function build(){
@@ -141,7 +165,8 @@ function build(){
     B:{income:"600",location:"あり",hours:"多",remote:"不可",growth:"大",stability:"不安定"} });
   set.forEach((q,i)=> questions.push({ id:"a"+String(i+1).padStart(2,"0"), type:"main", scored:true,
     scenario:"A", pair:i+1, intent:"トレードオフ", A:q.A, B:q.B }));
-  set.forEach((q,i)=>{ const s=reskin(q, r); questions.push({ id:"b"+String(i+1).padStart(2,"0"), type:"main", scored:true,
+  const bases = balancedBases(set, r);
+  set.forEach((q,i)=>{ const s=reskin(q, r, bases[i]); questions.push({ id:"b"+String(i+1).padStart(2,"0"), type:"main", scored:true,
     scenario:"B", pair:i+1, intent:"トレードオフ（aと同じ組の見た目違い）", A:s.A, B:s.B }); });
   questions.push({ id:"qd", type:"dominant", scored:false, scenario:null, intent:"注意チェック（Aが全優位）",
     A:{income:"900",location:"なし",hours:"少",remote:"可",growth:"大",stability:"安定"},

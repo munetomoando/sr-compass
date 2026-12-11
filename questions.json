@@ -1,6 +1,6 @@
 {
   "meta": {
-    "app_version": "1.5-sr",
+    "app_version": "1.6-sr",
     "framing": {
       "income_anchor": "age30_gross",
       "scenarios": [
@@ -382,7 +382,7 @@
         "remote": "可",
         "growth": "大",
         "stability": "安定",
-        "income": "450"
+        "income": "600"
       },
       "B": {
         "location": "あり",
@@ -390,7 +390,7 @@
         "remote": "不可",
         "growth": "小",
         "stability": "不安定",
-        "income": "450"
+        "income": "600"
       }
     },
     {
@@ -405,16 +405,16 @@
         "hours": "多",
         "remote": "可",
         "growth": "小",
-        "stability": "不安定",
-        "income": "300"
+        "stability": "安定",
+        "income": "450"
       },
       "B": {
         "location": "あり",
         "hours": "少",
         "remote": "不可",
         "growth": "大",
-        "stability": "不安定",
-        "income": "300"
+        "stability": "安定",
+        "income": "450"
       }
     },
     {
@@ -427,7 +427,7 @@
       "A": {
         "location": "なし",
         "hours": "多",
-        "remote": "不可",
+        "remote": "可",
         "growth": "大",
         "stability": "安定",
         "income": "450"
@@ -435,7 +435,7 @@
       "B": {
         "location": "あり",
         "hours": "多",
-        "remote": "不可",
+        "remote": "可",
         "growth": "小",
         "stability": "不安定",
         "income": "900"
@@ -477,16 +477,16 @@
         "hours": "多",
         "remote": "可",
         "growth": "小",
-        "stability": "不安定",
-        "income": "450"
+        "stability": "安定",
+        "income": "750"
       },
       "B": {
         "location": "なし",
         "hours": "少",
         "remote": "可",
         "growth": "大",
-        "stability": "不安定",
-        "income": "300"
+        "stability": "安定",
+        "income": "600"
       }
     },
     {
@@ -497,20 +497,20 @@
       "pair": 7,
       "intent": "トレードオフ（aと同じ組の見た目違い）",
       "A": {
-        "location": "あり",
+        "location": "なし",
         "hours": "少",
         "remote": "可",
-        "growth": "小",
+        "growth": "大",
         "stability": "不安定",
-        "income": "450"
+        "income": "600"
       },
       "B": {
-        "location": "あり",
+        "location": "なし",
         "hours": "多",
         "remote": "不可",
-        "growth": "小",
+        "growth": "大",
         "stability": "安定",
-        "income": "600"
+        "income": "750"
       }
     },
     {
@@ -526,7 +526,7 @@
         "remote": "不可",
         "growth": "小",
         "stability": "安定",
-        "income": "450"
+        "income": "900"
       },
       "B": {
         "location": "あり",
@@ -534,7 +534,7 @@
         "remote": "不可",
         "growth": "大",
         "stability": "不安定",
-        "income": "450"
+        "income": "900"
       }
     },
     {
@@ -545,20 +545,20 @@
       "pair": 9,
       "intent": "トレードオフ（aと同じ組の見た目違い）",
       "A": {
-        "location": "あり",
+        "location": "なし",
         "hours": "多",
         "remote": "可",
         "growth": "大",
         "stability": "不安定",
-        "income": "450"
+        "income": "900"
       },
       "B": {
-        "location": "あり",
+        "location": "なし",
         "hours": "多",
         "remote": "不可",
         "growth": "小",
         "stability": "安定",
-        "income": "300"
+        "income": "750"
       }
     },
     {
@@ -572,7 +572,7 @@
         "location": "なし",
         "hours": "多",
         "remote": "不可",
-        "growth": "小",
+        "growth": "大",
         "stability": "不安定",
         "income": "750"
       },
@@ -580,7 +580,7 @@
         "location": "なし",
         "hours": "少",
         "remote": "可",
-        "growth": "小",
+        "growth": "大",
         "stability": "安定",
         "income": "300"
       }
